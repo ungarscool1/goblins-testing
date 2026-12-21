@@ -1,7 +1,10 @@
 // Package handler contains the HTTP handlers for the service.
 package handler
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // Hello responds to GET / with "hello world". Other paths return 404 and
 // other methods return 405.
@@ -30,6 +33,22 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(`{"status":"ok"}`))
+}
+
+// Greet handles the greet request.
+func Greet(w http.ResponseWriter, r *http.Request) {
+	// check that the method is GET
+	if !allowGet(w, r) {
+		return
+	}
+	// get the name from the query
+	name := r.URL.Query().Get("name")
+	// make the first letter upper case
+	name = strings.ToUpper(name[:1]) + name[1:]
+	// set the content type header
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// write the response
+	w.Write([]byte("<p>Hello, " + name + "!</p>"))
 }
 
 // allowGet reports whether r is a GET request. If it is not, it writes a
