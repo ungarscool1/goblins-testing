@@ -169,6 +169,24 @@ func TestGreet(t *testing.T) {
 			wantHeaders: htmlHeaders,
 		},
 		{
+			name:        "GET invalid later byte is replaced",
+			method:      http.MethodGet,
+			path:        "/greet?name=a%FE",
+			wantStatus:  http.StatusOK,
+			wantBody:    "<p>Hello, A�!</p>",
+			checkBody:   true,
+			wantHeaders: htmlHeaders,
+		},
+		{
+			name:        "GET digraph is title-cased",
+			method:      http.MethodGet,
+			path:        "/greet?name=%C7%86eljko",
+			wantStatus:  http.StatusOK,
+			wantBody:    "<p>Hello, ǅeljko!</p>",
+			checkBody:   true,
+			wantHeaders: htmlHeaders,
+		},
+		{
 			name:        "POST",
 			method:      http.MethodPost,
 			path:        "/greet?name=bob",
@@ -198,13 +216,24 @@ func TestGreet(t *testing.T) {
 		},
 	})
 
-	t.Run("non-ASCII name stays valid UTF-8", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/greet?name=%C3%A9lodie", nil)
-		rec := httptest.NewRecorder()
-		Greet(rec, req)
+	t.Run("malformed UTF-8 name yields valid UTF-8", func(t *testing.T) {
+		for _, tc := range []struct{ name, query string }{
+			{"truncated sequence", "%C3"},
+			{"invalid first byte", "%FF"},
+			{"invalid later byte", "a%FE"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, "/greet?name="+tc.query, nil)
+				rec := httptest.NewRecorder()
+				Greet(rec, req)
 
-		if body := rec.Body.String(); !utf8.ValidString(body) {
-			t.Errorf("body = %q, not valid UTF-8", body)
+				if rec.Code != http.StatusOK {
+					t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
+				}
+				if body := rec.Body.String(); !utf8.ValidString(body) {
+					t.Errorf("body = %q, not valid UTF-8", body)
+				}
+			})
 		}
 	})
 }

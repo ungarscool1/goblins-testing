@@ -4,6 +4,7 @@ package handler
 import (
 	"html"
 	"net/http"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -38,7 +39,7 @@ func Health(w http.ResponseWriter, r *http.Request) {
 }
 
 // Greet responds to GET /greet?name=NAME with an HTML greeting, NAME
-// HTML-escaped with its first letter upper-cased. A missing or empty name
+// HTML-escaped with its first letter title-cased. A missing or empty name
 // returns 400, and other methods return 405.
 func Greet(w http.ResponseWriter, r *http.Request) {
 	if !allowGet(w, r) {
@@ -49,8 +50,9 @@ func Greet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing name", http.StatusBadRequest)
 		return
 	}
+	name = strings.ToValidUTF8(name, "�")
 	first, size := utf8.DecodeRuneInString(name)
-	name = string(unicode.ToUpper(first)) + name[size:]
+	name = string(unicode.ToTitle(first)) + name[size:]
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte("<p>Hello, " + html.EscapeString(name) + "!</p>"))
 }
