@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"unicode/utf8"
 )
 
 type handlerCase struct {
@@ -122,6 +123,89 @@ func TestHello(t *testing.T) {
 			wantStatus:  http.StatusNotFound,
 			wantHeaders: map[string]string{"Allow": ""},
 		},
+	})
+}
+
+func TestGreet(t *testing.T) {
+	htmlHeaders := map[string]string{"Content-Type": "text/html; charset=utf-8"}
+	runCases(t, Greet, []handlerCase{
+		{
+			name:        "GET",
+			method:      http.MethodGet,
+			path:        "/greet?name=bob",
+			wantStatus:  http.StatusOK,
+			wantBody:    "<p>Hello, Bob!</p>",
+			checkBody:   true,
+			wantHeaders: htmlHeaders,
+		},
+		{
+			name:       "GET missing name",
+			method:     http.MethodGet,
+			path:       "/greet",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "GET empty name",
+			method:     http.MethodGet,
+			path:       "/greet?name=",
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:        "GET HTML payload is escaped",
+			method:      http.MethodGet,
+			path:        "/greet?name=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+			wantStatus:  http.StatusOK,
+			wantBody:    "<p>Hello, &lt;script&gt;alert(1)&lt;/script&gt;!</p>",
+			checkBody:   true,
+			wantHeaders: htmlHeaders,
+		},
+		{
+			name:        "GET non-ASCII name",
+			method:      http.MethodGet,
+			path:        "/greet?name=%C3%A9lodie",
+			wantStatus:  http.StatusOK,
+			wantBody:    "<p>Hello, Élodie!</p>",
+			checkBody:   true,
+			wantHeaders: htmlHeaders,
+		},
+		{
+			name:        "POST",
+			method:      http.MethodPost,
+			path:        "/greet?name=bob",
+			wantStatus:  http.StatusMethodNotAllowed,
+			wantHeaders: map[string]string{"Allow": "GET"},
+		},
+		{
+			name:        "PUT",
+			method:      http.MethodPut,
+			path:        "/greet?name=bob",
+			wantStatus:  http.StatusMethodNotAllowed,
+			wantHeaders: map[string]string{"Allow": "GET"},
+		},
+		{
+			name:        "DELETE",
+			method:      http.MethodDelete,
+			path:        "/greet?name=bob",
+			wantStatus:  http.StatusMethodNotAllowed,
+			wantHeaders: map[string]string{"Allow": "GET"},
+		},
+		{
+			name:        "HEAD",
+			method:      http.MethodHead,
+			path:        "/greet?name=bob",
+			wantStatus:  http.StatusMethodNotAllowed,
+			wantHeaders: map[string]string{"Allow": "GET"},
+		},
+	})
+
+	t.Run("non-ASCII name stays valid UTF-8", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/greet?name=%C3%A9lodie", nil)
+		rec := httptest.NewRecorder()
+		Greet(rec, req)
+
+		if body := rec.Body.String(); !utf8.ValidString(body) {
+			t.Errorf("body = %q, not valid UTF-8", body)
+		}
 	})
 }
 

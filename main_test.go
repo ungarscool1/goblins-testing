@@ -17,6 +17,7 @@ func TestRoutes(t *testing.T) {
 	}{
 		{name: "GET /", path: "/", wantStatus: http.StatusOK, wantBody: "hello world"},
 		{name: "GET /health", path: "/health", wantStatus: http.StatusOK, wantBody: `{"status":"ok"}`},
+		{name: "GET /greet", path: "/greet?name=bob", wantStatus: http.StatusOK, wantBody: "<p>Hello, Bob!</p>"},
 		{name: "GET /nope", path: "/nope", wantStatus: http.StatusNotFound},
 	}
 

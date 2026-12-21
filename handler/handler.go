@@ -2,8 +2,10 @@
 package handler
 
 import (
+	"html"
 	"net/http"
-	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Hello responds to GET / with "hello world". Other paths return 404 and
@@ -35,20 +37,22 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status":"ok"}`))
 }
 
-// Greet handles the greet request.
+// Greet responds to GET /greet?name=NAME with an HTML greeting, NAME
+// HTML-escaped with its first letter upper-cased. A missing or empty name
+// returns 400, and other methods return 405.
 func Greet(w http.ResponseWriter, r *http.Request) {
-	// check that the method is GET
 	if !allowGet(w, r) {
 		return
 	}
-	// get the name from the query
 	name := r.URL.Query().Get("name")
-	// make the first letter upper case
-	name = strings.ToUpper(name[:1]) + name[1:]
-	// set the content type header
+	if name == "" {
+		http.Error(w, "missing name", http.StatusBadRequest)
+		return
+	}
+	first, size := utf8.DecodeRuneInString(name)
+	name = string(unicode.ToUpper(first)) + name[size:]
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// write the response
-	w.Write([]byte("<p>Hello, " + name + "!</p>"))
+	w.Write([]byte("<p>Hello, " + html.EscapeString(name) + "!</p>"))
 }
 
 // allowGet reports whether r is a GET request. If it is not, it writes a
